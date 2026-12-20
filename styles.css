@@ -155,8 +155,3 @@
   margin-top: var(--ps-space-4);
 }
 
-/* Playset's styles sit in a cascade layer, so its "no top margin on a pane's first child" loses to
-   the margin above; say it again here. */
-@media (min-width: 960px) {
-  .ps-pane > .pieces { margin-top: 0; }
-}
