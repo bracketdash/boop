@@ -1,0 +1,11 @@
+{
+  "name": "boop",
+  "private": true,
+  "description": "Play Boop, or set up a game in progress, and see the best move: MinnieMax looks ahead to find it, or plays either side.",
+  "scripts": {
+    "test": "node --test"
+  },
+  "devDependencies": {
+    "playset": "^1.1.0"
+  }
+}
