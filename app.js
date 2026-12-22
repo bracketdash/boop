@@ -39,8 +39,9 @@ function render(minnie) {
     classes.remove("empty", "little", "big", "one", "two", "suggested");
     if (cell === "e") classes.add("empty");
     else classes.add(cell === "o" || cell === "t" ? "little" : "big", B.ownerOf(cell) === 1 ? "one" : "two");
-    if (best && best[0] === r && best[1] === c) classes.add("suggested");
-    square.setAttribute("aria-label", `${B.PIECE_NAMES[cell]}, row ${r + 1}, column ${c + 1}` + (editing ? ", tap to change" : ""));
+    const isBest = !!best && best[0] === r && best[1] === c;
+    if (isBest) classes.add("suggested");
+    square.setAttribute("aria-label", `${B.PIECE_NAMES[cell]}, row ${r + 1}, column ${c + 1}` + (editing ? ", tap to change" : isBest ? ", best move" : ""));
   }));
 
   hands.forEach((hand, index) => {
@@ -55,11 +56,13 @@ function render(minnie) {
       const kind = k < kittens ? "little" : k < kittens + cats ? "big" : "";
       if (kind) classes.add(kind);
       // The first piece of the suggested kind is ringed.
-      if (kind && kind === suggest && !suggested) { classes.add("suggested"); suggested = true; }
+      const isSuggested = !!kind && kind === suggest && !suggested;
+      if (isSuggested) { classes.add("suggested"); suggested = true; }
       // An empty place in the hand: nothing to pick, so the keyboard skips it.
       piece.disabled = !kind;
+      piece.setAttribute("aria-hidden", String(!kind));
       const name = kind ? B.PIECE_NAMES[(p === 1 ? "o" : "t")[kind === "big" ? "toUpperCase" : "toLowerCase"]()] : "";
-      piece.setAttribute("aria-label", !kind ? "" : editing ? `${name} in hand, tap to make it a ${kind === "big" ? "kitten" : "cat"}` : name);
+      piece.setAttribute("aria-label", !kind ? "" : editing ? `${name} in hand, tap to make it a ${kind === "big" ? "kitten" : "cat"}` : name + (isSuggested ? ", the piece to play" : ""));
     });
   });
   if (selectedPiece) {
@@ -67,7 +70,10 @@ function render(minnie) {
     const kind = selectedPiece === "O" || selectedPiece === "T" ? "big" : "little";
     const at = hands[index].children[selectedAt];
     const piece = at && at.classList.contains(kind) ? at : hands[index].querySelector("." + kind);
-    if (piece) piece.classList.add("selected");
+    if (piece) {
+      piece.classList.add("selected");
+      piece.setAttribute("aria-label", piece.getAttribute("aria-label") + ", picked up");
+    }
   }
   containerEl.classList.toggle("piece-selected", !!selectedPiece);
   containerEl.classList.toggle("ai-turn", aiTurn);
@@ -98,7 +104,7 @@ function hintText(minnie, player, over, aiTurn) {
   const { score, depth } = scores[0];
   if (score >= B.WIN) return `${B.NAMES[player]} can force a win: the ringed piece on the ringed square.`;
   if (score <= -B.WIN) return `${B.NAMES[B.other(player)]} can force a win from here. The ringed move holds out longest.`;
-  return `Best move, looking ${depth} moves ahead: the ringed piece on the ringed square.`;
+  return `Best move, looking ${depth === 1 ? "1 move" : `${depth} moves`} ahead: the ringed piece on the ringed square.`;
 }
 
 /* ---------- thinking ---------- */
@@ -180,6 +186,7 @@ function stopEditing(minnie) {
   const next = B.stateFor(board, cats, player);
   if (JSON.stringify(next) !== JSON.stringify(state)) minnie.pushState(next, player);
   else if (player !== was) minnie.replaceState(next, player);
+  else if (minnie.isAiTurn()) minnie.replaceState(next, player); // nothing changed, but MinnieMax was given this side meanwhile
   else think(minnie); // nothing changed: just show the advice again
 }
 
@@ -191,8 +198,8 @@ new MinnieMax({
   initialState: B.initialState(),
   getMoves: ({ state, player }) => B.getMoves(state, player),
   getNextState: ({ state, player, move }) => B.getNextState(state, player, move),
-  getStateScore: ({ state, player, movesRemaining }) => B.getStateScore(state, player, movesRemaining),
-  isGameOver: ({ state }) => B.isOver(state),
+  getStateScore: ({ state, player, movesRemaining, lastPlayer }) => B.getStateScore(state, player, movesRemaining, lastPlayer),
+  isGameOver: ({ state }) => !!editing || B.isOver(state), // MinnieMax waits while the board is being edited
   onChange: ({ minnie }) => {
     // Undo and New Game drop an unfinished edit; changing how hard to think keeps it.
     if (editing && (minnie.history.length !== editing.length || minnie.getState() !== editing.top)) editing = null;

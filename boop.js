@@ -124,13 +124,14 @@
     return { state: next, player: nextPlayer };
   }
 
-  /** A board is judged by the player's own cats and kittens: a cat on the bed counts 3, a cat in hand 2, a kitten on the bed 1. */
-  function getStateScore(state, player, movesRemaining) {
+  /** A board is judged by the player's own cats and kittens: a cat on the bed counts 3, a cat in hand 2, a kitten on the bed 1.
+      A win counts for whoever winnerOf says it's for; `lastPlayer` made the last move. */
+  function getStateScore(state, player, movesRemaining, lastPlayer = player) {
     const kittens = count(state.board, [KITTEN[player]]);
     const cats = count(state.board, [CAT[player]]);
     let points = state.pieces[player === 1 ? 1 : 3] * 2 + kittens + cats * 3;
-    if (hasWon(state.board, player)) points += WIN + movesRemaining;
-    if (findTriplets(state.board, [CAT[other(player)]]).length) points -= WIN + movesRemaining;
+    const winner = winnerOf(state.board, other(lastPlayer));
+    if (winner) points += (winner === player ? 1 : -1) * (WIN + movesRemaining);
     return points;
   }
 

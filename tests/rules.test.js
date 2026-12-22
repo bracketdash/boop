@@ -91,6 +91,16 @@ const play = (state, player, move) => game.getNextState(state, player, move);
   check("player one has a cat in hand at the start of their turn", back.pieces[1] === 1 && back.board.flat().filter((c) => c === "o").length === 7);
 }
 
+// One move can line up three cats for both players: it's a win for whoever made it, and scores as one.
+{
+  const before = { board: board("......", "......", "TO....", "...TT.", "OO.T..", "......"), pieces: [0, 5, 0, 4] };
+  const { state: s, player } = play(before, 1, [4, 2, "O"]);
+  check("both players have a line, and the one who moved wins", game.hasWon(s.board, 1) && game.hasWon(s.board, 2) && game.winnerOf(s.board, player) === 1, show(s.board));
+  const value = (me, last) => game.getStateScore(s, me, 0, last) - game.getStateScore(s, game.other(me), 0, last);
+  check("it scores as a win for them", value(1, 1) >= game.WIN && value(2, 1) <= -game.WIN);
+  check("and for orange, had orange made it", value(2, 2) >= game.WIN && value(1, 2) <= -game.WIN);
+}
+
 // Eight cats on the bed also wins.
 {
   const state = {
