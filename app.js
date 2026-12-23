@@ -121,6 +121,10 @@ const rate = () => window.AnimationSpeed?.rate() ?? 1;
 const boardEl = document.querySelector(".board");
 let moving = []; // the animations running now
 
+// The move behind each board MinnieMax could go to next. Several moves can make the same board, so the
+// board alone doesn't always say which one it played.
+const madeBy = new WeakMap();
+
 /** Stop what's playing: the board is up to date already, so it's just drawn as it is. */
 function stopMoving() {
   moving.forEach((a) => a.cancel());
@@ -144,9 +148,8 @@ function animate(minnie) {
   played = null;
   stopMoving();
   if (!isNew || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  const could = mine ? [mine] : B.lastMoves(history);
-  if (could.length !== 1) return; // the board was edited, or there's no telling which move it was
-  const move = could[0];
+  const move = mine || madeBy.get(now.state) || B.lastMoves(history)[0];
+  if (!move) return; // the board was edited, or the turn handed over
   const { boops, graduates } = B.whatHappens(before.state, before.player, move);
 
   const step = rows[0].children[1].offsetLeft - rows[0].children[0].offsetLeft; // from one square to the next
@@ -265,7 +268,11 @@ new MinnieMax({
   getStateKey: ({ state, player }) => state.board.flat().join("") + state.pieces.join() + player,
   initialState: B.initialState(),
   getMoves: ({ state, player }) => B.getMoves(state, player),
-  getNextState: ({ state, player, move }) => B.getNextState(state, player, move),
+  getNextState: ({ minnie, state, player, move }) => {
+    const next = B.getNextState(state, player, move);
+    if (minnie && state === minnie.getState().state) madeBy.set(next.state, move); // a move from here, not one further ahead
+    return next;
+  },
   getStateScore: ({ state, player, movesRemaining, lastPlayer }) => B.getStateScore(state, player, movesRemaining, lastPlayer),
   isGameOver: ({ state }) => B.isOver(state),
   onChange: ({ minnie }) => {
