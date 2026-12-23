@@ -178,9 +178,24 @@
     }
   }
 
+  /**
+   * The square the last piece was put on, [row, column], to mark it on the bed. null when there's
+   * nothing to show (a new game, an edited bed) or no way to tell: now and then two moves make the
+   * same bed, as when either would finish a row of kittens.
+   */
+  function lastMove(history) {
+    const [before, now] = history.length > 1 ? history.slice(-2) : [];
+    if (!before) return null;
+    const same = (a, b) => a.board.join() === b.board.join() && a.pieces.join() === b.pieces.join();
+    const squares = getMoves(before.state, before.player)
+      .filter((m) => same(getNextState(before.state, before.player, m).state, now.state))
+      .map(([r, c]) => [r, c]);
+    return squares.length && squares.every((at) => at.join() === squares[0].join()) ? squares[0] : null;
+  }
+
   const api = {
     SIZE, TOTAL, WIN, KINDS, NAMES, PIECE_NAMES, other, ownerOf, onBed, initialState, findTriplets, hasWon, isOver,
-    winnerOf, getMoves, getNextState, getStateScore, isValid, handsFor, stateFor, nextPiece,
+    winnerOf, getMoves, getNextState, getStateScore, isValid, handsFor, stateFor, nextPiece, lastMove,
   };
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.Boop = api;

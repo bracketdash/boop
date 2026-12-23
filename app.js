@@ -5,6 +5,7 @@ const DOTS = { 1: "ps-dot--lime", 2: "ps-dot--orange" };
 const containerEl = document.querySelector(".ps-container");
 const statusEl = document.getElementById("status");
 const hintEl = document.getElementById("hint");
+const undoEl = document.getElementById("undo");
 const turnEl = document.getElementById("switch-turn");
 const editEl = document.getElementById("edit");
 const clearEl = document.getElementById("clear");
@@ -32,6 +33,8 @@ function render(minnie) {
   const aiTurn = minnie.isAiTurn(); // MinnieMax is choosing its own move
   const best = !minnie.editing && !over && scores ? scores[0].move : null;
 
+  const last = minnie.editing ? null : B.lastMove(minnie.history);
+
   state.board.forEach((row, r) => row.forEach((cell, c) => {
     const square = rows[r].children[c];
     const classes = square.classList;
@@ -40,7 +43,9 @@ function render(minnie) {
     else classes.add(cell === "o" || cell === "t" ? "little" : "big", B.ownerOf(cell) === 1 ? "one" : "two");
     const isBest = !!best && best[0] === r && best[1] === c;
     if (isBest) classes.add("suggested");
-    square.setAttribute("aria-label", `${B.PIECE_NAMES[cell]}, row ${r + 1}, column ${c + 1}` + (minnie.editing ? ", tap to change" : isBest ? ", best move" : ""));
+    const isLast = !!last && last[0] === r && last[1] === c;
+    classes.toggle("last", isLast);
+    square.setAttribute("aria-label", `${B.PIECE_NAMES[cell]}, row ${r + 1}, column ${c + 1}` + (minnie.editing ? ", tap to change" : isBest ? ", best move" : isLast ? ", last move" : ""));
   }));
 
   hands.forEach((hand, index) => {
@@ -84,6 +89,7 @@ function render(minnie) {
   else statusEl.innerHTML = `<span class="ps-dot ${DOTS[player]}"></span>${B.NAMES[player]} to move`;
 
   hintEl.textContent = hintText(minnie, player, over, aiTurn);
+  undoEl.disabled = !minnie.canUndo();
   turnEl.textContent = B.NAMES[B.other(player)] + "'s turn instead";
   turnEl.disabled = aiTurn;
   editEl.textContent = minnie.editing ? "Done" : "Edit board";
@@ -190,6 +196,7 @@ new MinnieMax({
   onReady: ({ minnie }) => {
     rows.forEach((row, r) => [...row.children].forEach((square, c) => square.addEventListener("click", () => tapSquare(minnie, r, c))));
     hands.forEach((hand, index) => [...hand.children].forEach((piece) => piece.addEventListener("click", () => pickPiece(minnie, index, piece))));
+    undoEl.addEventListener("click", () => minnie.undo());
     turnEl.addEventListener("click", () => switchTurn(minnie));
     editEl.addEventListener("click", () => (minnie.editing ? stopEditing(minnie) : startEditing(minnie)));
     clearEl.addEventListener("click", () => {
