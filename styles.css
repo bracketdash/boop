@@ -66,13 +66,6 @@
   background: var(--ps-accent-soft);
 }
 
-/* What to do next, or the best move: two lines kept free so the page doesn't jump. */
-.hint {
-  margin: var(--ps-space-3) 6px 0;
-  min-height: 2.8em;
-  text-align: center;
-}
-
 /* ---------- the two piles of pieces still to play ---------- */
 
 .pieces {
@@ -144,14 +137,3 @@
 .editing .row > button:hover {
   background: var(--ps-accent-soft);
 }
-
-/* ---------- tools ---------- */
-
-.tools {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--ps-space-2);
-  justify-content: center;
-  margin-top: var(--ps-space-4);
-}
-

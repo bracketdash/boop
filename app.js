@@ -14,24 +14,23 @@ const hands = [...document.querySelectorAll(".pieces > div")];
 let selectedPiece = false; // the piece picked up from the hand, waiting for a square
 let selectedAt = -1;       // which place in the hand it was picked from
 let scores = null;         // MinnieMax's scored moves for the board shown, once they're in
-let editing = null;        // { board, cats: [lime, orange], player, top, length } while the bed is being edited
 
 /* ---------- the position ---------- */
 
 /** What the bed shows: the game, or the board being edited (with the hands that go with it). */
 function shown(minnie) {
-  if (!editing) return minnie.getState();
-  return { state: { board: editing.board, pieces: B.handsFor(editing.board, editing.cats) }, player: editing.player };
+  if (!minnie.editing) return minnie.getState();
+  return { state: { board: minnie.editing.state.board, pieces: B.handsFor(minnie.editing.state.board, minnie.editing.state.cats) }, player: minnie.editing.player };
 }
 
 /* ---------- drawing ---------- */
 
 function render(minnie) {
   const { state, player } = shown(minnie);
-  const drawn = !editing && minnie.isDrawByRepetition(); // the same position came up a third time
+  const drawn = !minnie.editing && minnie.isDrawByRepetition(); // the same position came up a third time
   const over = B.isOver(state) || drawn;
-  const aiTurn = !editing && minnie.isAiTurn(); // MinnieMax is choosing its own move
-  const best = !editing && !over && scores && scores.length ? scores[0].move : null;
+  const aiTurn = minnie.isAiTurn(); // MinnieMax is choosing its own move
+  const best = !minnie.editing && !over && scores ? scores[0].move : null;
 
   state.board.forEach((row, r) => row.forEach((cell, c) => {
     const square = rows[r].children[c];
@@ -41,7 +40,7 @@ function render(minnie) {
     else classes.add(cell === "o" || cell === "t" ? "little" : "big", B.ownerOf(cell) === 1 ? "one" : "two");
     const isBest = !!best && best[0] === r && best[1] === c;
     if (isBest) classes.add("suggested");
-    square.setAttribute("aria-label", `${B.PIECE_NAMES[cell]}, row ${r + 1}, column ${c + 1}` + (editing ? ", tap to change" : isBest ? ", best move" : ""));
+    square.setAttribute("aria-label", `${B.PIECE_NAMES[cell]}, row ${r + 1}, column ${c + 1}` + (minnie.editing ? ", tap to change" : isBest ? ", best move" : ""));
   }));
 
   hands.forEach((hand, index) => {
@@ -62,7 +61,7 @@ function render(minnie) {
       piece.disabled = !kind;
       piece.setAttribute("aria-hidden", String(!kind));
       const name = kind ? B.PIECE_NAMES[(p === 1 ? "o" : "t")[kind === "big" ? "toUpperCase" : "toLowerCase"]()] : "";
-      piece.setAttribute("aria-label", !kind ? "" : editing ? `${name} in hand, tap to make it a ${kind === "big" ? "kitten" : "cat"}` : name + (isSuggested ? ", the piece to play" : ""));
+      piece.setAttribute("aria-label", !kind ? "" : minnie.editing ? `${name} in hand, tap to make it a ${kind === "big" ? "kitten" : "cat"}` : name + (isSuggested ? ", the piece to play" : ""));
     });
   });
   if (selectedPiece) {
@@ -77,7 +76,7 @@ function render(minnie) {
   }
   containerEl.classList.toggle("piece-selected", !!selectedPiece);
   containerEl.classList.toggle("ai-turn", aiTurn);
-  containerEl.classList.toggle("editing", !!editing);
+  containerEl.classList.toggle("editing", !!minnie.editing);
 
   statusEl.classList.toggle("is-over", over);
   if (drawn) statusEl.textContent = "A draw: the same position came up three times.";
@@ -87,23 +86,23 @@ function render(minnie) {
   hintEl.textContent = hintText(minnie, player, over, aiTurn);
   turnEl.textContent = B.NAMES[B.other(player)] + "'s turn instead";
   turnEl.disabled = aiTurn;
-  editEl.textContent = editing ? "Done" : "Edit board";
+  editEl.textContent = minnie.editing ? "Done" : "Edit board";
   editEl.disabled = aiTurn;
-  editEl.classList.toggle("ps-btn--primary", !!editing);
-  clearEl.hidden = !editing;
+  editEl.classList.toggle("ps-btn--primary", !!minnie.editing);
+  clearEl.hidden = !minnie.editing;
 }
 
 function hintText(minnie, player, over, aiTurn) {
-  if (editing) return "Tap a square to change it: lime kitten, lime cat, orange kitten, orange cat, empty. Tap a piece in hand to swap kitten and cat. Tap Done when the bed matches yours.";
+  if (minnie.editing) return "Tap a square to change it: lime kitten, lime cat, orange kitten, orange cat, empty. Tap a piece in hand to swap kitten and cat. Tap Done when the bed matches yours.";
   if (over) return "Undo a move, edit the board or start a new game.";
   if (aiTurn) return `MinnieMax is choosing ${B.NAMES[player]}'s move…`;
   if (selectedPiece) return "Now tap an empty square to put it there.";
   if (!minnie.shouldShowBestMove()) return "Your move: tap a kitten or cat in your hand, then a square.";
   if (!scores) return "Thinking…";
-  if (!scores.length) return "";
-  const { score, depth } = scores[0];
-  if (score >= B.WIN) return `${B.NAMES[player]} can force a win: the ringed piece on the ringed square.`;
-  if (score <= -B.WIN) return `${B.NAMES[B.other(player)]} can force a win from here. The ringed move holds out longest.`;
+  const { depth } = scores[0];
+  const { outcome } = MinnieMax.readScore(scores[0], B.WIN);
+  if (outcome === "win") return `${B.NAMES[player]} can force a win: the ringed piece on the ringed square.`;
+  if (outcome === "lose") return `${B.NAMES[B.other(player)]} can force a win from here. The ringed move holds out longest.`;
   return `Best move, looking ${depth === 1 ? "1 move" : `${depth} moves`} ahead: the ringed piece on the ringed square.`;
 }
 
@@ -112,12 +111,9 @@ function hintText(minnie, player, over, aiTurn) {
 function think(minnie) {
   scores = null;
   render(minnie);
-  if (editing || !minnie.shouldShowBestMove() || minnie.isDrawByRepetition()) return; // "Highlight best move" is off, or MinnieMax is to move
-  if (B.isOver(minnie.getState().state)) return;
-  minnie.getScoredMoves().then((scored) => {
-    // null: the board changed while it was waiting to think. []: the game is over.
-    if (!scored || editing || !minnie.shouldShowBestMove()) return;
-    scores = scored;
+  minnie.getSuggestions().then((moves) => {
+    if (!moves) return; // nothing to show, or the board has changed since
+    scores = moves;
     render(minnie);
   });
 }
@@ -128,10 +124,10 @@ function think(minnie) {
 function pickPiece(minnie, index, piece) {
   const kind = piece.classList.contains("big") ? "big" : piece.classList.contains("little") ? "little" : "";
   if (!kind) return;
-  if (editing) {
+  if (minnie.editing) {
     // Start from the cats the hand shows, which may be fewer than asked for once the bed filled up.
-    const cats = B.handsFor(editing.board, editing.cats)[2 * index + 1];
-    editing.cats[index] = cats + (kind === "little" ? 1 : -1);
+    const cats = B.handsFor(minnie.editing.state.board, minnie.editing.state.cats)[2 * index + 1];
+    minnie.editing.state.cats[index] = cats + (kind === "little" ? 1 : -1);
     return render(minnie);
   }
   // Only the player whose turn it is can pick up a piece, not while MinnieMax plays its own,
@@ -145,8 +141,8 @@ function pickPiece(minnie, index, piece) {
 
 /** Tap a square: change it while editing, or put the picked-up piece there. */
 function tapSquare(minnie, r, c) {
-  if (editing) {
-    editing.board[r][c] = B.nextPiece(editing.board, r, c);
+  if (minnie.editing) {
+    minnie.editing.state.board[r][c] = B.nextPiece(minnie.editing.state.board, r, c);
     return render(minnie);
   }
   const { state, player } = minnie.getState();
@@ -160,34 +156,21 @@ const catsOf = (state) => [state.pieces[1], state.pieces[3]];
 
 /** Hand the turn to the other player without moving anything. */
 function switchTurn(minnie) {
-  if (minnie.isAiTurn() && !editing) return;
-  if (editing) {
-    editing.player = B.other(editing.player);
-    return render(minnie);
-  }
+  if (minnie.editing) return minnie.switchTurn();
   const { state, player } = minnie.getState();
-  const to = B.other(player);
-  minnie.replaceState(B.stateFor(state.board, catsOf(state), to), to);
+  minnie.switchTurn(B.stateFor(state.board, catsOf(state), B.other(player)));
 }
 
 function startEditing(minnie) {
-  if (minnie.isAiTurn()) return;
-  const { state, player } = minnie.getState();
   selectedPiece = false;
-  editing = { board: state.board.map((row) => row.slice()), cats: catsOf(state), player, top: minnie.getState(), length: minnie.history.length };
-  think(minnie);
+  const { state } = minnie.getState();
+  minnie.startEditing({ board: state.board.map((row) => row.slice()), cats: catsOf(state) });
 }
 
 /** Keep the edited board as a new step, so Undo brings back the old one. */
 function stopEditing(minnie) {
-  const { board, cats, player } = editing;
-  const { state, player: was } = minnie.getState();
-  editing = null;
-  const next = B.stateFor(board, cats, player);
-  if (JSON.stringify(next) !== JSON.stringify(state)) minnie.pushState(next, player);
-  else if (player !== was) minnie.replaceState(next, player);
-  else if (minnie.isAiTurn()) minnie.replaceState(next, player); // nothing changed, but MinnieMax was given this side meanwhile
-  else think(minnie); // nothing changed: just show the advice again
+  const { state, player } = minnie.editing;
+  minnie.stopEditing(B.stateFor(state.board, state.cats, player));
 }
 
 new MinnieMax({
@@ -199,10 +182,8 @@ new MinnieMax({
   getMoves: ({ state, player }) => B.getMoves(state, player),
   getNextState: ({ state, player, move }) => B.getNextState(state, player, move),
   getStateScore: ({ state, player, movesRemaining, lastPlayer }) => B.getStateScore(state, player, movesRemaining, lastPlayer),
-  isGameOver: ({ state }) => !!editing || B.isOver(state), // MinnieMax waits while the board is being edited
+  isGameOver: ({ state }) => B.isOver(state),
   onChange: ({ minnie }) => {
-    // Undo and New Game drop an unfinished edit; changing how hard to think keeps it.
-    if (editing && (minnie.history.length !== editing.length || minnie.getState() !== editing.top)) editing = null;
     selectedPiece = false; // the hand is redrawn, so a picked-up piece goes back
     think(minnie);
   },
@@ -210,17 +191,17 @@ new MinnieMax({
     rows.forEach((row, r) => [...row.children].forEach((square, c) => square.addEventListener("click", () => tapSquare(minnie, r, c))));
     hands.forEach((hand, index) => [...hand.children].forEach((piece) => piece.addEventListener("click", () => pickPiece(minnie, index, piece))));
     turnEl.addEventListener("click", () => switchTurn(minnie));
-    editEl.addEventListener("click", () => (editing ? stopEditing(minnie) : startEditing(minnie)));
+    editEl.addEventListener("click", () => (minnie.editing ? stopEditing(minnie) : startEditing(minnie)));
     clearEl.addEventListener("click", () => {
-      if (!editing) return;
-      editing.board = B.initialState().board;
-      editing.cats = [0, 0];
+      if (!minnie.editing) return;
+      minnie.editing.state.board = B.initialState().board;
+      minnie.editing.state.cats = [0, 0];
       render(minnie);
     });
     window.BoopApp = {
-      minnie, switchTurn,
+      minnie,
       get scores() { return scores; },
-      get editing() { return !!editing; },
+      get editing() { return !!minnie.editing; },
     };
   },
 });
