@@ -110,7 +110,7 @@ function hintText(minnie, player, over, aiTurn) {
   const { depth } = scores[0];
   const { outcome } = MinnieMax.readScore(scores[0], B.WIN);
   if (outcome === "win") return `${B.NAMES[player]} can force a win: the ringed piece on the ringed square.`;
-  if (outcome === "lose") return `${B.NAMES[B.other(player)]} can force a win from here. The ringed move holds out longest.`;
+  if (outcome === "lose") return `${B.NAMES[B.other(player)]} can force a win from here. Best try: the ringed move.`;
   return `Best move, looking ${depth === 1 ? "1 move" : `${depth} moves`} ahead: the ringed piece on the ringed square.`;
 }
 
