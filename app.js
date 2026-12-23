@@ -116,8 +116,17 @@ function hintText(minnie, player, over, aiTurn) {
 
 /* ---------- showing a move happen ---------- */
 
+/** How many times normal speed to play: the switch in the header (speed.js, shared by all the apps). */
+const rate = () => window.AnimationSpeed?.rate() ?? 1;
 const boardEl = document.querySelector(".board");
 let moving = []; // the animations running now
+
+/** Stop what's playing: the board is up to date already, so it's just drawn as it is. */
+function stopMoving() {
+  moving.forEach((a) => a.cancel());
+  moving = [];
+  boardEl.querySelectorAll(".ghost").forEach((el) => el.remove());
+}
 
 /**
  * Show the last move happening: the piece lands, the pieces around it get booped to their new
@@ -129,12 +138,11 @@ function animate(minnie) {
   const now = history[history.length - 1], before = history[history.length - 2];
   const isNew = !!before && before === seen && now !== seen;
   const mine = played;
+  minnie.minMoveTime = 900 / rate(); // MinnieMax's next move waits for this one to play out
   if (now === seen) return; // only a setting changed
   seen = now;
   played = null;
-  moving.forEach((a) => a.cancel());
-  moving = [];
-  boardEl.querySelectorAll(".ghost").forEach((el) => el.remove());
+  stopMoving();
   if (!isNew || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   const could = mine ? [mine] : B.lastMoves(history);
   if (could.length !== 1) return; // the board was edited, or there's no telling which move it was
@@ -145,6 +153,7 @@ function animate(minnie) {
   const AT = "translate(-50%, -50%)"; // where styles.css puts a piece in its square
   const run = (el, frames, options) => {
     const a = el.animate(frames, { pseudoElement: "::after", fill: "backwards", ...options });
+    a.playbackRate = rate();
     moving.push(a);
     return a;
   };
@@ -254,7 +263,6 @@ new MinnieMax({
   localStorageKey: STORAGE_KEY,
   isValidState: ({ state }) => B.isValid(state), // a save from an older or broken copy: keep the steps that make sense
   getStateKey: ({ state, player }) => state.board.flat().join("") + state.pieces.join() + player,
-  minMoveTime: 900, // long enough for the last move to finish playing out on the board
   initialState: B.initialState(),
   getMoves: ({ state, player }) => B.getMoves(state, player),
   getNextState: ({ state, player, move }) => B.getNextState(state, player, move),
@@ -270,6 +278,7 @@ new MinnieMax({
     hands.forEach((hand, index) => [...hand.children].forEach((piece) => piece.addEventListener("click", () => pickPiece(minnie, index, piece))));
     undoEl.addEventListener("click", () => minnie.undo());
     turnEl.addEventListener("click", () => switchTurn(minnie));
+    editEl.addEventListener("click", stopMoving);
     editEl.addEventListener("click", () => (minnie.editing ? stopEditing(minnie) : startEditing(minnie)));
     clearEl.addEventListener("click", () => {
       if (!minnie.editing) return;
