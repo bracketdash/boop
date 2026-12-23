@@ -14,6 +14,8 @@ const hands = [...document.querySelectorAll(".pieces > div")];
 
 let selectedPiece = false; // the piece picked up from the hand, waiting for a square
 let selectedAt = -1;       // which place in the hand it was picked from
+let played = null;         // the move just tapped in, for animate()
+let seen = null;           // the last step drawn, so only a new move is animated
 let scores = null;         // MinnieMax's scored moves for the board shown, once they're in
 
 /* ---------- the position ---------- */
@@ -112,6 +114,73 @@ function hintText(minnie, player, over, aiTurn) {
   return `Best move, looking ${depth === 1 ? "1 move" : `${depth} moves`} ahead: the ringed piece on the ringed square.`;
 }
 
+/* ---------- showing a move happen ---------- */
+
+const boardEl = document.querySelector(".board");
+let moving = []; // the animations running now
+
+/**
+ * Show the last move happening: the piece lands, the pieces around it get booped to their new
+ * squares or off the bed, and any that graduate grow and go. The bed underneath is already up to
+ * date, so nothing waits for this. Only for a new move, not for Undo, editing or a reload.
+ */
+function animate(minnie) {
+  const { history } = minnie;
+  const now = history[history.length - 1], before = history[history.length - 2];
+  const isNew = !!before && before === seen && now !== seen;
+  const mine = played;
+  if (now === seen) return; // only a setting changed
+  seen = now;
+  played = null;
+  moving.forEach((a) => a.cancel());
+  moving = [];
+  boardEl.querySelectorAll(".ghost").forEach((el) => el.remove());
+  if (!isNew || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const could = mine ? [mine] : B.lastMoves(history);
+  if (could.length !== 1) return; // the board was edited, or there's no telling which move it was
+  const move = could[0];
+  const { boops, graduates } = B.whatHappens(before.state, before.player, move);
+
+  const step = rows[0].children[1].offsetLeft - rows[0].children[0].offsetLeft; // from one square to the next
+  const AT = "translate(-50%, -50%)"; // where styles.css puts a piece in its square
+  const run = (el, frames, options) => {
+    const a = el.animate(frames, { pseudoElement: "::after", fill: "backwards", ...options });
+    moving.push(a);
+    return a;
+  };
+  // A piece that has left the bed is drawn on top for as long as it takes to go.
+  const ghost = ([r, c], piece) => {
+    const square = rows[r].children[c], el = document.createElement("span");
+    el.className = `ghost ${piece === piece.toLowerCase() ? "little" : "big"} ${B.ownerOf(piece) === 1 ? "one" : "two"}`;
+    el.setAttribute("aria-hidden", "true");
+    el.style.left = square.offsetLeft + "px";
+    el.style.top = square.offsetTop + "px";
+    boardEl.append(el);
+    return el;
+  };
+  const same = (a, b) => a[0] === b[0] && a[1] === b[1];
+  const LAND = 180, BOOP = 320, WAIT = boops.length ? 540 : 300, LEAVE = 340;
+
+  const leaving = graduates.map(({ at, piece }) => {
+    const el = ghost(at, piece);
+    run(el, [{ transform: AT, opacity: 1 }, { transform: `${AT} scale(1.9)`, opacity: 0 }], { delay: WAIT, duration: LEAVE, easing: "ease-in", fill: "forwards" })
+      .onfinish = () => el.remove();
+    return { at, el };
+  });
+  const pieceAt = (at) => (leaving.find((g) => same(g.at, at)) || { el: rows[at[0]].children[at[1]] }).el;
+
+  run(pieceAt(move), [{ transform: `${AT} scale(1.7)`, opacity: 0 }, { transform: AT, opacity: 1 }], { duration: LAND, easing: "ease-in" });
+  for (const { piece, from, to, off } of boops) {
+    const x = (to[1] - from[1]) * step, y = (to[0] - from[0]) * step;
+    const options = { delay: LAND - 40, duration: BOOP, easing: "cubic-bezier(0.15, 0.7, 0.3, 1)" };
+    if (off) {
+      const el = ghost(from, piece);
+      run(el, [{ transform: AT, opacity: 1 }, { opacity: 1, offset: 0.4 }, { transform: `translate(${x * 0.75}px, ${y * 0.75}px) ${AT} scale(0.5)`, opacity: 0 }], { ...options, fill: "both" })
+        .onfinish = () => el.remove();
+    } else run(pieceAt(to), [{ transform: `translate(${-x}px, ${-y}px) ${AT}` }, { transform: AT }], options);
+  }
+}
+
 /* ---------- thinking ---------- */
 
 function think(minnie) {
@@ -154,7 +223,8 @@ function tapSquare(minnie, r, c) {
   const { state, player } = minnie.getState();
   if (!selectedPiece || state.board[r][c] !== "e" || minnie.isAiTurn()) return;
   if (B.isOver(state) || minnie.isDrawByRepetition()) return;
-  const next = B.getNextState(state, player, [r, c, selectedPiece]);
+  played = [r, c, selectedPiece];
+  const next = B.getNextState(state, player, played);
   minnie.pushState(next.state, next.player); // redraws through onChange
 }
 
@@ -184,6 +254,7 @@ new MinnieMax({
   localStorageKey: STORAGE_KEY,
   isValidState: ({ state }) => B.isValid(state), // a save from an older or broken copy: keep the steps that make sense
   getStateKey: ({ state, player }) => state.board.flat().join("") + state.pieces.join() + player,
+  minMoveTime: 900, // long enough for the last move to finish playing out on the board
   initialState: B.initialState(),
   getMoves: ({ state, player }) => B.getMoves(state, player),
   getNextState: ({ state, player, move }) => B.getNextState(state, player, move),
@@ -192,6 +263,7 @@ new MinnieMax({
   onChange: ({ minnie }) => {
     selectedPiece = false; // the hand is redrawn, so a picked-up piece goes back
     think(minnie);
+    animate(minnie);
   },
   onReady: ({ minnie }) => {
     rows.forEach((row, r) => [...row.children].forEach((square, c) => square.addEventListener("click", () => tapSquare(minnie, r, c))));

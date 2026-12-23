@@ -15,8 +15,10 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
+  isolation: isolate;
   margin: 0 auto;
   padding: 7px;
+  position: relative;
   width: fit-content;
 }
 
@@ -35,9 +37,19 @@
   width: 51px;
 }
 
+/* A piece on its way off the bed (app.js adds these): a square with nothing but the piece. */
+.ghost {
+  border: 1px solid transparent;
+  height: 51px;
+  pointer-events: none;
+  position: absolute;
+  width: 51px;
+}
+
 /* Kittens (little) and cats (big). */
 .row .big::after,
 .row .little::after,
+.ghost::after,
 .pieces .big::after,
 .pieces .little::after {
   border-radius: 50%;
@@ -49,11 +61,15 @@
   transform: translate(-50%, -50%);
 }
 
-.row .big::after { height: 34px; width: 34px; }
-.row .little::after { height: 18px; width: 18px; }
+/* Above every square, so a piece sliding to its new one isn't hidden by those it crosses. */
+.board .big::after,
+.board .little::after { z-index: 1; }
 
-.row .one::after { background: var(--ps-piece-lime); }
-.row .two::after { background: var(--ps-piece-orange); }
+.board .big::after { height: 34px; width: 34px; }
+.board .little::after { height: 18px; width: 18px; }
+
+.board .one::after { background: var(--ps-piece-lime); }
+.board .two::after { background: var(--ps-piece-orange); }
 
 /* The AI's best square for the player to move. */
 .row .suggested { box-shadow: inset 0 0 0 3px var(--ps-accent); }

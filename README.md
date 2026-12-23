@@ -1,7 +1,7 @@
 # Boop Helper
 
 1. Go here: https://bracketdash.github.io/boop/
-2. Play the game as normal: tap a kitten or cat in your hand, then an empty square to put it there. Lime goes first. The line above the bed says whose turn it is, and who won. The square played last is marked in yellow.
+2. Play the game as normal: tap a kitten or cat in your hand, then an empty square to put it there. Lime goes first. The line above the bed says whose turn it is, and who won. The square played last is marked in yellow. Each move plays out on the bed: the pieces around it slide to their new squares or off the edge, and kittens that graduate grow and leave. (If your device is set to reduce motion, the bed just changes.)
 3. See the best next move: the piece to play and the square to put it on are ringed, and the hint under the bed says when a player can force a win.
 4. To match a game already in progress, tap Edit board, tap squares to change them (lime kitten, lime cat, orange kitten, orange cat, empty) and tap a piece in hand to swap kitten and cat, then tap Done. Switch whose turn it is at any time and undo moves (on a phone, with the arrow beside whose turn it is).
 5. Or play against MinnieMax: the control bar has a row for each player: P1 for Lime (who moves first) and P2 for Orange. Choose Low, Mid or High in one row and MinnieMax plays that side by itself, thinking that hard; Manual, the default, is you. *Highlight best move*, under the rows, shows you the best move on your turns; untick it to play on your own. Choose an effort in both rows to watch MinnieMax play itself.
@@ -18,4 +18,4 @@ Pieces get booped back and forth, so a game could go round in circles: if the sa
 
 [MinnieMax](https://bracketdash.github.io/minnie-max/) does the thinking, spots a draw by repetition and draws the control bar, and [Playset](https://bracketdash.github.io/playset/) draws the page: its stylesheet, the pieces, the help window and the light / dark / system switch. Both load from jsDelivr, so the folder is just the page, `app.js` (the page's code), `boop.js` (the rules and scoring) and `styles.css`. Open `index.html` straight from disk, or see it live.
 
-Tests: `npm install`, then `npm test`. `tests/rules.test.js` checks that the last move is found in random games. It also checks the booping, graduating and winning rules in `boop.js`, saved steps, and editing the bed by hand.
+Tests: `npm install`, then `npm test`. `tests/rules.test.js` checks that the last move is found in random games, and that the boops and graduations shown add up to the bed that follows. It also checks the booping, graduating and winning rules in `boop.js`, saved steps, and editing the bed by hand.

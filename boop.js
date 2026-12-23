@@ -75,16 +75,19 @@
   }
 
   /** At the start of a player's turn with every piece on the bed, one kitten graduates (the first one found). */
-  function startTurn(next, player) {
+  function startTurn(next, player, events) {
     const hand = player === 1 ? 0 : 2;
     if (next.pieces[hand] + next.pieces[hand + 1] > 0) return;
     const row = next.board.findIndex((cells) => cells.includes(KITTEN[player]));
     if (row < 0) return;
-    next.board[row][next.board[row].indexOf(KITTEN[player])] = "e";
+    const col = next.board[row].indexOf(KITTEN[player]);
+    if (events) events.graduates.push({ at: [row, col], piece: KITTEN[player] });
+    next.board[row][col] = "e";
     next.pieces[hand + 1]++;
   }
 
-  function getNextState(state, player, move) {
+  /** The state after a move. `events`, when given, is filled in as whatHappens describes. */
+  function getNextState(state, player, move, events) {
     const next = copy(state);
     const [row, col, piece] = move;
     next.pieces[KINDS.indexOf(piece)]--;
@@ -99,9 +102,11 @@
       if (r2 < 0 || r2 >= SIZE || c2 < 0 || c2 >= SIZE) {
         next.board[r][c] = "e";
         next.pieces[KINDS.indexOf(target)]++;
+        if (events) events.boops.push({ piece: target, from: [r, c], to: [r2, c2], off: true });
       } else if (next.board[r2][c2] === "e") {
         next.board[r][c] = "e";
         next.board[r2][c2] = target;
+        if (events) events.boops.push({ piece: target, from: [r, c], to: [r2, c2], off: false });
       }
     }
     const nextPlayer = other(player);
@@ -118,10 +123,21 @@
       for (const [r, c, p] of triplets[0]) {
         next.board[r][c] = "e";
         next.pieces[KINDS.indexOf(p.toUpperCase())]++;
+        if (events) events.graduates.push({ at: [r, c], piece: p });
       }
     }
-    startTurn(next, nextPlayer);
+    startTurn(next, nextPlayer, events);
     return { state: next, player: nextPlayer };
+  }
+
+  /**
+   * What a move does on the bed, to show it happening: the pieces it boops ({ piece, from, to, off },
+   * where `to` is past the edge when `off`), then the pieces that graduate ({ piece, at }).
+   */
+  function whatHappens(state, player, move) {
+    const events = { boops: [], graduates: [] };
+    getNextState(state, player, move, events);
+    return events;
   }
 
   /** A board is judged by the player's own cats and kittens: a cat on the bed counts 3, a cat in hand 2, a kitten on the bed 1.
@@ -178,24 +194,28 @@
     }
   }
 
+  /** Every move that leads from the step before to the last one. */
+  function lastMoves(history) {
+    const [before, now] = history.length > 1 ? history.slice(-2) : [];
+    if (!before) return [];
+    const same = (a, b) => a.board.join() === b.board.join() && a.pieces.join() === b.pieces.join();
+    return getMoves(before.state, before.player)
+      .filter((m) => same(getNextState(before.state, before.player, m).state, now.state));
+  }
+
   /**
    * The square the last piece was put on, [row, column], to mark it on the bed. null when there's
    * nothing to show (a new game, an edited bed) or no way to tell: now and then two moves make the
    * same bed, as when either would finish a row of kittens.
    */
   function lastMove(history) {
-    const [before, now] = history.length > 1 ? history.slice(-2) : [];
-    if (!before) return null;
-    const same = (a, b) => a.board.join() === b.board.join() && a.pieces.join() === b.pieces.join();
-    const squares = getMoves(before.state, before.player)
-      .filter((m) => same(getNextState(before.state, before.player, m).state, now.state))
-      .map(([r, c]) => [r, c]);
+    const squares = lastMoves(history).map(([r, c]) => [r, c]);
     return squares.length && squares.every((at) => at.join() === squares[0].join()) ? squares[0] : null;
   }
 
   const api = {
     SIZE, TOTAL, WIN, KINDS, NAMES, PIECE_NAMES, other, ownerOf, onBed, initialState, findTriplets, hasWon, isOver,
-    winnerOf, getMoves, getNextState, getStateScore, isValid, handsFor, stateFor, nextPiece, lastMove,
+    winnerOf, getMoves, getNextState, getStateScore, isValid, handsFor, stateFor, nextPiece, whatHappens, lastMoves, lastMove,
   };
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.Boop = api;

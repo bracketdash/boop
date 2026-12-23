@@ -170,7 +170,7 @@ const play = (state, player, move) => game.getNextState(state, player, move);
 {
   /* ---------- the last move, marked on the board ---------- */
   const G = require("../boop.js");
-  let wrong = 0, found = 0, all = 0;
+  let wrong = 0, found = 0, all = 0, badEvents = 0, offs = 0, grads = 0;
   for (let g = 0; g < 30; g++) {
     const history = [{ state: G.initialState(), player: 1 }];
     for (let k = 0; k < 60; k++) {
@@ -178,6 +178,25 @@ const play = (state, player, move) => game.getNextState(state, player, move);
       if (!moves.length) break;
       const m = moves[Math.floor(Math.random() * moves.length)], next = G.getNextState(state, player, m);
       history.push(next);
+      // Play the boops and graduations out by hand: they should make the same bed.
+      const { boops, graduates } = G.whatHappens(state, player, m), bed = state.board.map((row) => row.slice());
+      bed[m[0]][m[1]] = m[2];
+      for (const { piece, from, to, off } of boops) {
+        if (bed[from[0]][from[1]] !== piece) badEvents++;
+        bed[from[0]][from[1]] = "e";
+        const outside = Math.min(...to) < 0 || Math.max(...to) >= G.SIZE;
+        if (outside !== off || Math.max(Math.abs(to[0] - from[0]), Math.abs(to[1] - from[1])) !== 1) badEvents++;
+        if (off) offs++;
+        else if (bed[to[0]][to[1]] !== "e") badEvents++;
+        else bed[to[0]][to[1]] = piece;
+      }
+      for (const { at, piece } of graduates) {
+        if (bed[at[0]][at[1]] !== piece) badEvents++;
+        bed[at[0]][at[1]] = "e";
+        grads++;
+      }
+      if (bed.join() !== next.state.board.join()) badEvents++;
+      if (!G.lastMoves(history).some((x) => x.join() === m.join())) wrong++;
       const last = G.lastMove(history);
       all++;
       if (last && !(last[0] === m[0] && last[1] === m[1])) wrong++;
@@ -186,6 +205,8 @@ const play = (state, player, move) => game.getNextState(state, player, move);
   }
   eq("the last move is found in random games", wrong, 0);
   check("nearly always, as two moves seldom make the same bed", found > all * 0.9, { found, all });
+  eq("the boops and graduations shown add up to the next bed", badEvents, 0);
+  check("with pieces going off the edge and graduating among them", offs > 50 && grads > 20, { offs, grads });
   const start = { state: G.initialState(), player: 1 };
   eq("no last move in a new game", G.lastMove([start]), null);
   eq("or when nothing changed", G.lastMove([start, start]), null);
