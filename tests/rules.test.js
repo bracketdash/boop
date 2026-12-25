@@ -1,4 +1,4 @@
-// Boop Helper rule checks. Run with: npm test, or node tests/rules.test.js
+// Boop Trainer rule checks. Run with: npm test, or node tests/rules.test.js
 // boop.js holds the rules the page plays by.
 const game = require("../boop.js");
 

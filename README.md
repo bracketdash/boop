@@ -1,4 +1,4 @@
-# Boop Helper
+# Boop Trainer
 
 1. Go here: https://bracketdash.github.io/boop/
 2. Play the game as normal: tap a kitten or cat in your hand, then an empty square to put it there. Lime goes first. The line above the bed says whose turn it is, and who won. The square played last is marked in yellow. Each move plays out on the bed: the pieces around it slide to their new squares or off the edge, and kittens that graduate grow and leave. The arrow at the top right switches between normal and fast animations. (If your device is set to reduce motion, the bed just changes.)

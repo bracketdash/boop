@@ -1,5 +1,5 @@
 const B = window.Boop;
-const STORAGE_KEY = "boophelper";
+const STORAGE_KEY = "boop";
 const DOTS = { 1: "ps-dot--lime", 2: "ps-dot--orange" };
 
 const containerEl = document.querySelector(".ps-container");
@@ -264,7 +264,7 @@ function stopEditing(minnie) {
 new MinnieMax({
   el: document.querySelector(".minniemax"),
   localStorageKey: STORAGE_KEY,
-  forceHighlight: "This helper is for finding good moves. It isn't a replacement for boop, so the best move always shows. To play without it, get the real game.",
+  forceHighlight: "This trainer is for finding good moves. It isn't a replacement for boop, so the best move always shows. To play without it, get the real game.",
   isValidState: ({ state }) => B.isValid(state), // a save from an older or broken copy: keep the steps that make sense
   getStateKey: ({ state, player }) => state.board.flat().join("") + state.pieces.join() + player,
   initialState: B.initialState(),

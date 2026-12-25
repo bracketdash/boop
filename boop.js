@@ -116,7 +116,7 @@
     }
     // Any other line of three graduates: kittens come back as cats, cats come
     // back as cats. Each player's line graduates, even one an opponent's boop made.
-    // (With more than one line to pick from, the helper takes the first.)
+    // (With more than one line to pick from, the trainer takes the first.)
     for (const mine of [["o", "O"], ["t", "T"]]) {
       const triplets = findTriplets(next.board, mine);
       if (!triplets.length) continue;
